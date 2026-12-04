@@ -20,6 +20,8 @@ BuildRequires:  gnome-settings-daemon
 BuildRequires:  dbus-daemon
 %{?systemd_requires}
 
+Requires:       dconf
+Requires:       gsettings-desktop-schemas
 Recommends:     gnome-control-center
 
 %description
@@ -49,5 +51,5 @@ by providing relevant dbus bindings
 %files -f regolith-inputd.files
 
 %changelog
-* Fri Nov 20 2026 Joseph Moon <joemoonmeta@meta.com> - 0.6.1-1
+* Fri Dec 04 2026 Joseph Moon <joemoonmeta@meta.com> - 0.6.1-1
 - Initial Fedora packaging generated from debian/ (Regolith Fedora POC)
