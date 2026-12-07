@@ -22,7 +22,7 @@ BuildRequires:  dbus-daemon
 
 Requires:       dconf
 Requires:       gsettings-desktop-schemas
-Recommends:     gnome-control-center
+Recommends:     (regolith-control-center or gnome-control-center)
 
 %description
 the input states stored in gsettings and sway
@@ -57,8 +57,11 @@ rm -f %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old
 %preun -n regolith-inputd
 %systemd_user_preun regolith-init-inputd.service
 
+%postun -n regolith-inputd
+%systemd_user_postun_with_restart regolith-init-inputd.service
+
 %files -f regolith-inputd.files
 
 %changelog
-* Sat Dec 05 2026 Joseph Moon <joemoonmeta@meta.com> - 0.6.1-1
+* Sun Dec 06 2026 Joseph Moon <joemoonmeta@meta.com> - 0.6.1-1
 - Initial Fedora packaging generated from debian/ (Regolith Fedora POC)
