@@ -48,17 +48,22 @@ make -f fedora/Makefile check
 %pre -n regolith-inputd
 if [ $1 -gt 1 ]; then cat /usr/lib/systemd/user-preset/80-regolith-inputd.preset > %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old 2>/dev/null || :; fi
 
-%post -n regolith-inputd
-%systemd_user_post regolith-init-inputd.service
-if [ $1 -gt 1 ] && [ -f %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old ]; then
-    for u in regolith-init-inputd.service; do
-        grep -qx "enable $u" %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old || systemctl --no-reload preset --global "$u" || :
-    done
-fi
-rm -f %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old
-
 %preun -n regolith-inputd
 %systemd_user_preun regolith-init-inputd.service
+
+%triggerin -n regolith-inputd -- regolith-session-sway
+if [ $2 -eq 1 ]; then
+    if [ $1 -eq 1 ]; then
+        systemctl --no-reload preset --global regolith-init-inputd.service || :
+    elif [ -f %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old ]; then
+        for u in regolith-init-inputd.service; do
+            grep -qx "enable $u" %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old || systemctl --no-reload preset --global "$u" || :
+        done
+    fi
+fi
+
+%posttrans -n regolith-inputd
+rm -f %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old
 
 %postun -n regolith-inputd
 %systemd_user_postun_with_restart regolith-init-inputd.service
@@ -66,5 +71,5 @@ rm -f %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old
 %files -f regolith-inputd.files
 
 %changelog
-* Mon Dec 07 2026 Joseph Moon <joemoonmeta@meta.com> - 0.6.1-1
+* Tue Dec 08 2026 Joseph Moon <joemoonmeta@meta.com> - 0.6.1-1
 - Initial Fedora packaging generated from debian/ (Regolith Fedora POC)
