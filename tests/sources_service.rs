@@ -210,7 +210,7 @@ fn sources_are_listed_with_gnome_names_and_their_positions() {
             "mru-sources=[('xkb', 'de+nodeadkeys')]\n",
         ),
     );
-    sway.wait_for_layout(&["us", "de", "de"], 2);
+    sway.wait_for_layout(&["English (US)", "German", "German (no dead keys)"], 2);
     wait_for_current(&daemon, "uint32 3");
     let (list, current) = client.sources();
     // The source of another type keeps its position: the others are not
@@ -238,7 +238,7 @@ fn activate_switches_as_a_user_does() {
         "service-activate",
         &keyfile("[('xkb', 'us'), ('xkb', 'de'), ('xkb', 'fr')]", ""),
     );
-    sway.wait_for_layout(&["us", "de", "fr"], 0);
+    sway.wait_for_layout(&["English (US)", "German", "French"], 0);
     client.pump(Duration::from_millis(300));
     let seen = client.changed.get();
     client.activate(2).unwrap();
@@ -249,7 +249,7 @@ fn activate_switches_as_a_user_does() {
     );
     assert_eq!(daemon.gsettings_get(SOURCES, "current"), "uint32 2");
     assert_eq!(client.marked(), Some(2));
-    sway.wait_for_layout(&["us", "de", "fr"], 2);
+    sway.wait_for_layout(&["English (US)", "German", "French"], 2);
     client.wait_changed(seen);
 
     // Activating the current source changes nothing and announces nothing.
@@ -271,7 +271,7 @@ fn activate_selects_the_entry_of_a_repeated_source() {
             "",
         ),
     );
-    sway.wait_for_layout(&["us", "de", "us"], 0);
+    sway.wait_for_layout(&["English (US)", "German", "English (US)"], 0);
     wait_for_current(&daemon, "uint32 0");
     client.pump(Duration::from_millis(300));
 
@@ -295,7 +295,7 @@ fn activate_selects_the_entry_of_a_repeated_source() {
     );
     assert_eq!(text(&current, "icon-text"), "en\u{2082}");
     assert_eq!(text(&current, "layout"), "us");
-    sway.wait_for_layout(&["us", "de", "us"], 2);
+    sway.wait_for_layout(&["English (US)", "German", "English (US)"], 2);
     client.wait_changed(seen);
 
     // Activating it again changes nothing.
@@ -315,7 +315,7 @@ fn activate_selects_the_entry_of_a_repeated_source() {
         daemon.gsettings_get(SOURCES, "mru-sources"),
         "[('xkb', 'us'), ('xkb', 'de')]"
     );
-    sway.wait_for_layout(&["us", "de", "us"], 0);
+    sway.wait_for_layout(&["English (US)", "German", "English (US)"], 0);
     client.wait_changed(seen);
 }
 
@@ -325,7 +325,7 @@ fn user_switches_and_list_edits_are_announced() {
         "service-follow",
         &keyfile("[('xkb', 'us'), ('xkb', 'de'), ('xkb', 'fr')]", ""),
     );
-    sway.wait_for_layout(&["us", "de", "fr"], 0);
+    sway.wait_for_layout(&["English (US)", "German", "French"], 0);
     client.pump(Duration::from_millis(300));
     let seen = client.changed.get();
     sway.user_switch(1);
@@ -340,7 +340,7 @@ fn user_switches_and_list_edits_are_announced() {
         "sources",
         "[('xkb', 'fr'), ('xkb', 'us'), ('xkb', 'de')]",
     );
-    sway.wait_for_layout(&["fr", "us", "de"], 2);
+    sway.wait_for_layout(&["French", "English (US)", "German"], 2);
     client.wait_changed(seen);
     assert_eq!(client.marked(), Some(2));
     wait_for_current(&daemon, "uint32 2");
@@ -356,12 +356,123 @@ fn user_switches_and_list_edits_are_announced() {
 }
 
 #[test]
+fn sources_beyond_one_keymap_are_switched_to_with_their_group() {
+    // With the locale layout (us, the C locale's) kept in every keymap, no
+    // keymap can hold all five: de, fr and de(nodeadkeys) leave a slot for
+    // it, us fills it, and the second fr starts a group of its own.
+    let (_bus, sway, daemon, client) = start(
+        "service-groups",
+        &keyfile(
+            "[('xkb', 'de'), ('xkb', 'fr'), ('xkb', 'de+nodeadkeys'), ('xkb', 'us'), \
+             ('xkb', 'fr')]",
+            "",
+        ),
+    );
+    let first = ["German", "French", "German (no dead keys)", "English (US)"];
+    let second = ["French", "English (US)"];
+    sway.wait_for_layout(&first, 0);
+    wait_for_current(&daemon, "uint32 0");
+    // The other group's keymap is loaded, with the locale layout appended.
+    client.activate(4).unwrap();
+    assert_eq!(daemon.gsettings_get(SOURCES, "current"), "uint32 4");
+    assert_eq!(client.marked(), Some(4));
+    sway.wait_for_layout(&second, 0);
+    // The locale layout's slot is no source's: a switch to it is not
+    // followed.
+    sway.user_switch(1);
+    client.pump(Duration::from_millis(500));
+    assert_eq!(sway.layouts(), (second.map(String::from).to_vec(), 1));
+    assert_eq!(daemon.gsettings_get(SOURCES, "current"), "uint32 4");
+    assert_eq!(client.marked(), Some(4));
+    // Back to the first group, and a user's switch within it.
+    client.activate(1).unwrap();
+    sway.wait_for_layout(&first, 1);
+    sway.user_switch(3);
+    wait_for_current(&daemon, "uint32 3");
+    assert_eq!(
+        daemon.gsettings_get(SOURCES, "mru-sources"),
+        "[('xkb', 'us'), ('xkb', 'fr'), ('xkb', 'de'), ('xkb', 'de+nodeadkeys')]"
+    );
+}
+
+#[test]
+fn engines_a_component_command_prints_are_labelled_and_switched_to_with_their_group() {
+    let (_bus, sway, daemon, client) =
+        start("service-exec-engines", &keyfile("[('xkb', 'us')]", ""));
+    sway.wait_for_layout(&["English (US)"], 0);
+    // As ibus-anthy and ibus-m17n do, the component names a command that
+    // prints its engines, with their own label data.
+    let command = daemon.install_script(
+        "libexec/print-engines",
+        "#!/bin/sh\n\
+         cat <<'EOF'\n\
+         <engines>\n\
+         <engine><name>anthy</name><longname translatable=\"no\">Anthy</longname>\
+         <language>ja</language><symbol>&#x3042;</symbol><layout>default</layout></engine>\n\
+         <engine><name>m17n:de:test</name><longname>test (m17n)</longname><language>de</language>\
+         <symbol>\u{00c4}</symbol><layout>de[lv3:ralt_switch]</layout>\
+         <layout_variant>nodeadkeys</layout_variant></engine>\n\
+         </engines>\n\
+         EOF\n",
+    );
+    daemon.install_ibus_component(
+        "printed",
+        &format!(
+            "<component><name>org.freedesktop.IBus.Printed</name>\
+             <engines exec=\"{}\"/></component>",
+            command.display()
+        ),
+    );
+    // de, fr and de(nodeadkeys) leave a slot for the locale layout (us),
+    // which Anthy's `default` layout fills; the m17n engine's layout, with
+    // its options dropped, starts the second group.
+    daemon.gsettings_set(
+        SOURCES,
+        "sources",
+        "[('xkb', 'de'), ('xkb', 'fr'), ('xkb', 'de+nodeadkeys'), ('ibus', 'anthy'), \
+         ('ibus', 'm17n:de:test')]",
+    );
+    let first = ["German", "French", "German (no dead keys)", "English (US)"];
+    let second = ["German (no dead keys)", "English (US)"];
+    sway.wait_for_layout(&first, 0);
+    wait_for_current(&daemon, "uint32 0");
+    // Each engine is listed with its printed symbol and long name.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let list = loop {
+        let (list, _) = client.sources();
+        if list.len() == 5 || Instant::now() > deadline {
+            break list;
+        }
+        client.pump(Duration::from_millis(50));
+    };
+    let labels: Vec<(u32, String)> = list.iter().map(|e| (e.0, e.1.clone())).collect();
+    assert_eq!(
+        labels[3..],
+        [(3, "\u{3042}".to_string()), (4, "\u{00c4}".to_string())],
+        "{list:?}"
+    );
+    assert!(list[3].2.ends_with(" (Anthy)"), "{list:?}");
+    assert!(list[4].2.ends_with(" (test (m17n))"), "{list:?}");
+    // Activating the m17n source loads its group's keymap.
+    client.activate(4).unwrap();
+    assert_eq!(daemon.gsettings_get(SOURCES, "current"), "uint32 4");
+    sway.wait_for_layout(&second, 0);
+    let (_, current) = client.sources();
+    assert_eq!(text(&current, "layout"), "de");
+    assert_eq!(text(&current, "layout-variant"), "nodeadkeys");
+    // Back to Anthy, in the first group's slot it fills.
+    client.activate(3).unwrap();
+    sway.wait_for_layout(&first, 3);
+    assert_eq!(client.marked(), Some(3));
+}
+
+#[test]
 fn unknown_indexes_and_properties_are_refused() {
     let (_bus, sway, _daemon, client) = start(
         "service-refuse",
         &keyfile("[('xkb', 'us'), ('other', 'x'), ('xkb', 'de')]", ""),
     );
-    sway.wait_for_layout(&["us", "de"], 0);
+    sway.wait_for_layout(&["English (US)", "German"], 0);
     // GDBus reports a D-Bus error as "GDBus.Error:<name>: <message>".
     let refusal = |result: Result<Variant, glib::Error>| {
         let e = result.unwrap_err();

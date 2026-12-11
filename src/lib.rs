@@ -1,9 +1,12 @@
 mod a11y;
 mod cursor;
+mod ibus_engines;
 mod input_method;
 mod input_sources;
 mod keyboard;
 mod mouse;
+mod quoting;
+mod shell;
 mod shortcuts;
 pub mod source_switching;
 mod sources_service;
@@ -12,7 +15,10 @@ mod touchscreen;
 mod trackball;
 mod traits;
 mod utils;
-mod xkb_rules;
+/// Public for the integration tests' stand-in sway, which names keymaps
+/// from the same rules descriptions.
+#[doc(hidden)]
+pub mod xkb_rules;
 
 use a11y::A11yKeyboardHandler;
 use cursor::CursorHandler;
