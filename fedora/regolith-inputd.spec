@@ -22,6 +22,7 @@ BuildRequires:  dbus-daemon
 
 Requires:       dconf
 Requires:       gsettings-desktop-schemas
+Requires:       iso-codes
 Recommends:     (regolith-control-center or gnome-control-center)
 
 %description
@@ -71,5 +72,5 @@ rm -f %{_localstatedir}/lib/rpm-state/regolith-inputd-user-preset.old
 %files -f regolith-inputd.files
 
 %changelog
-* Tue Dec 08 2026 Joseph Moon <joemoonmeta@meta.com> - 0.6.1-1
+* Thu Dec 10 2026 Joseph Moon <joemoonmeta@meta.com> - 0.6.1-1
 - Initial Fedora packaging generated from debian/ (Regolith Fedora POC)
